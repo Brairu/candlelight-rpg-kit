@@ -1,0 +1,23 @@
+{
+  "name": "candlelight-rpg-kit",
+  "displayName": "Candlelight RPG Kit",
+  "version": "1.0.0",
+  "description": "Tabletop role-playing with agents: a game with real dice where a master and each character are separate agents, and a table for finding lines in a scene you already have.",
+  "author": {
+    "name": "Brairu"
+  },
+  "homepage": "https://github.com/Brairu/candlelight-rpg-kit",
+  "repository": "https://github.com/Brairu/candlelight-rpg-kit",
+  "license": "MIT",
+  "keywords": [
+    "rpg",
+    "tabletop",
+    "dice",
+    "game-master",
+    "agents",
+    "roleplay",
+    "interactive-fiction",
+    "dialogue",
+    "storytelling"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "title": "Cold Room 2",
+  "rounds": 4,
+  "replies": 1,
+  "seed": null,
+  "language": "English",
+  "models": {
+    "master": "opus",
+    "players": "sonnet"
+  },
+  "place": "The cold room of a fruit pulp factory outside a small town, Saturday, 9:40 pm. The next shift comes in on Monday at six. It is 18 below zero, Celsius. The room is about twelve metres by six, with white metal walls, a single lamp, and a big evaporator on the ceiling, all fan and pipes. There are tall stacks of pulp boxes on wooden pallets, an iron hand pallet truck, a roll of plastic wrap, one thermal coat on a hook and an old intercom by the door. The door is thick, it slides, and it has just closed with the three of them inside. The inner handle spins loose.",
+  "tone": "Suspense about ordinary people stuck in a place. Nothing supernatural. It may end badly, and it may end with no answer. Nobody is a villain. Nothing demeaning about where people come from, their age, money or work. Someone may die, with no gore. Present day.",
+  "only_the_master_knows": "Last month a loader called Neil spent the night locked in this same room and died. The company said he had gone in without permission. The truth: Danny closed the door in a hurry and didn't look inside, the inner handle was already broken, and the repair was paid for but never done. Ruth signed the payment without checking, and later wrote the report that blamed Neil. Marla is his sister, and took the cleaning job two weeks ago to find out. Tonight she pulled the door shut on purpose, with the three of them inside, to make someone talk, believing the handle had been fixed, as the paper says. Before he died, Neil wrote in a blue notebook, which fell behind the stacks at the back. The last page says he heard Danny's voice outside, that it wasn't meant, and that he knocked until three. A pipe on the evaporator is cracked and has started to leak ammonia, which burns the eyes and throat and gets worse with time. The intercom rings at the gatehouse. Whether the guard is there, whether he hears it, whether the wire works: nobody has decided yet.",
+  "people": [
+    {
+      "name": "Marla",
+      "age": 55,
+      "looks": "the new cleaner, in a blue apron and a thin wool sweater, the last one to come in",
+      "background": "She has worked in cleaning for two weeks. She knows Danny by sight, from the canteen, and Ruth only by her badge.",
+      "good_at": "reading faces and holding out",
+      "bad_at": "tools and machines",
+      "wants": "to hear from someone's own mouth who closed the door on Neil",
+      "hides": "She is the sister of Neil, the loader who died in this room last month. She is the one who pulled the door just now, on purpose, to make the other two talk. She was sure the inner handle had been fixed.",
+      "knows": "The paper for the handle repair is signed and paid: she saw it in a folder at the office. Neil's old badge is in her apron pocket.",
+      "speech": "Asks what she already knows, to see what the person says. Calls younger people love."
+    },
+    {
+      "name": "Ruth",
+      "age": 36,
+      "looks": "the accountant, in a blazer and closed shoes, with a small torch in her hand",
+      "background": "She has kept the factory's books for nine years. She asked Danny to open the cold room after hours, saying it was a stock check. She doesn't know why the cleaner came along.",
+      "good_at": "making sense of floor plans, manuals and paperwork",
+      "bad_at": "strength and effort in the cold",
+      "wants": "to find Neil's blue notebook before the others do",
+      "hides": "She signed the payment for the handle repair without checking, and the repair was never done. After Neil died, she wrote the report that put the blame on him. She heard he wrote everything down in a blue notebook.",
+      "knows": "The handle is still broken. The floor plan shows an old hatch in the back wall, where boxes used to go through to the dock, covered with a metal sheet.",
+      "speech": "Makes lists out loud when she's nervous. Answers personal questions with work."
+    },
+    {
+      "name": "Danny",
+      "age": 22,
+      "looks": "the loader, a big young man in shorts and a T-shirt who won't stop rubbing his arms",
+      "background": "He loads and unloads this room every day. Neil taught him the job. He opened the door tonight because Ruth told him to.",
+      "good_at": "strength, the pallet truck and cold room doors",
+      "bad_at": "lying",
+      "wants": "to get out without talking about Neil",
+      "hides": "He is the one who closed the door the night Neil died. He was late for the bus and didn't look inside. He has never told anyone.",
+      "knows": "In this cold, dressed like this, in an hour a hand won't close any more. The pallet truck lifts up to a ton.",
+      "speech": "Laughs in the middle of a sentence when he's scared. Drops a sentence before the end and switches to work."
+    }
+  ]
+}

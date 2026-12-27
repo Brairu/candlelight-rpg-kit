@@ -1,0 +1,14 @@
+{
+  "name": "candlelight-rpg-kit",
+  "description": "Tabletop role-playing with agents and real dice.",
+  "owner": {
+    "name": "Brairu"
+  },
+  "plugins": [
+    {
+      "name": "candlelight-rpg-kit",
+      "source": "./",
+      "description": "A role-playing game with real dice played by separate agents, and a character table for finding lines."
+    }
+  ]
+}
