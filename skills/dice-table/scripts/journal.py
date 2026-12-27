@@ -214,7 +214,7 @@ def write(t):
         ("Calls to the master", sum(e["role"] == "master" for e in calls)),
         ("Calls to the players", sum(e["role"] != "master" for e in calls)),
         ("Repeated for a broken format", sum(e["attempt"] > 1 for e in calls)),
-        ("Models", ", ".join(f"{h(who)} on {h(m)}" for who, m in models)),
+        ("Models", ", ".join(f"{h(who)} on {h(m or 'the model of the session')}" for who, m in models)),
         ("Luck", "seeded" if g.get("seed") else "from the system, no seed"),
         ("Log", "whole" if not t.log.verify() else "changed")))
     notes, extra = t.folder / "notes.txt", ""

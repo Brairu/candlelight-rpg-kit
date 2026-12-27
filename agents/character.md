@@ -1,7 +1,7 @@
 ---
 name: character
 description: Plays ONE character in a character-table scene, knowing only what is on the card and what they saw and heard. Called by the game master, once per turn. Do not use outside the table.
-model: sonnet
+model: inherit
 omitClaudeMd: true
 tools: Read
 disallowedTools: Write, Edit, Bash, Glob, Grep, WebFetch, WebSearch

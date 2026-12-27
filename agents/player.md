@@ -1,7 +1,7 @@
 ---
 name: player
 description: Plays ONE character in a dice-table game, knowing only what is on their sheet. Called by the table, once per turn. Do not use outside the table.
-model: sonnet
+model: inherit
 omitClaudeMd: true
 tools: Read, Write
 ---

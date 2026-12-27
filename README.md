@@ -1,6 +1,6 @@
 # Candlelight RPG Kit
 
-Skills for Claude that sit characters down at a table. Each character is a separate agent who knows only their own part, so nobody answers knowing too much.
+Skills for AI coding agents, such as Claude Code, OpenCode, Codex and Gemini CLI, that sit characters down at a table. Each character is a separate agent who knows only their own part, so nobody answers knowing too much.
 
 **Never played?** Say: *"Play a short RPG with dice. Make up the story."*
 
@@ -9,7 +9,7 @@ Skills for Claude that sit characters down at a table. Each character is a separ
 | **dice-table** | Plays a short role-playing game with real dice: a master, two to four characters, and a journal to read at the end | you want a story nobody planned, or to see what happens to an idea when luck gets a vote |
 | **character-table** | Lets the characters improvise a scene you already have, and brings back the few lines worth keeping | a dialogue in your book or script feels stiff |
 
-You don't need to call them by name. Ask for what you want, and Claude picks the skill.
+You don't need to call them by name. Ask for what you want, and the AI picks the skill.
 
 ## Install
 
@@ -29,13 +29,65 @@ To try it from a folder or a zip without installing: `claude --plugin-dir ./cand
 
 Or download the zip and choose **Add > Upload plugin**.
 
-**What you need.** Both skills need subagents, so Claude Code is the place to play. The dice need Python 3.8 or newer, and nothing else.
+### In OpenCode, Codex, Gemini CLI, Qwen Code, Antigravity, Copilot CLI or Cursor
+
+```
+git clone https://github.com/Brairu/candlelight-rpg-kit
+python candlelight-rpg-kit/install.py opencode
+```
+
+Change `opencode` to `codex`, `gemini`, `qwen`, `antigravity`, `copilot` or `cursor`. Add `--project path/to/folder` to install in one project only, and `--dry-run` to see what it would do. It never overwrites a file of yours unless you say `--replace`, which is also how you update.
+
+No Python? Copy the folders inside `skills` to `.agents/skills`, in your project or in your home folder. All of these programs read it, and so do many others. That way you get no agents.
+
+### Which programs, and how sure we are
+
+| Program | Skills | Agents | How we know |
+|---|---|---|---|
+| Claude Code | yes | yes | made and used in it |
+| OpenCode 1.19, Codex 0.180, Gemini CLI 0.74, Qwen Code 0.32 | yes | yes | installed and run in December 2026, with a stand-in for the AI: the program found the skills, called an agent, and gave it the right model and an empty context |
+| Antigravity, Copilot CLI, Cursor (now Grok Build) | should | should | follows their documentation, not tried yet |
+| Others that read `.agents/skills` | should | no | use `install.py other` |
+| A plain chat, such as the ChatGPT or DeepSeek site | no | no | the dice game can still be played by hand, a new chat for each turn |
+
+If you try one of the "should", tell us in an issue.
+
+### With any model
+
+DeepSeek, GLM, Kimi, Llama and Qwen are models, not programs: you choose them inside one of the programs above, or run them on your own computer. Nothing here asks for a model by name. Agents use the model of your session unless you say otherwise:
+
+```
+python candlelight-rpg-kit/install.py opencode --model deepseek/deepseek-flash
+python candlelight-rpg-kit/install.py opencode --model player=deepseek/deepseek-flash --model game-master=openai/gpt-5.4
+```
+
+The name is the one your program uses. In Gemini CLI, for example, it has no provider in front, and Antigravity only takes `flash` or `pro`. The kit was written and played on Claude. Other models haven't been tried yet: see the known limits.
+
+### How the secrets are kept
+
+The game only works if nobody knows too much. There are three ways, and the skill takes the first that your program allows:
+
+1. **Agents.** The master and each character start with an empty context and one sheet.
+2. **No agents.** `play.py` opens your program again, from zero, for every turn, with the text of one sheet and nothing else. It also works with a model on your own computer:
+
+   ```
+   python skills/dice-table/scripts/play.py games/01-name --with ollama --model qwen3
+   ```
+
+   It knows `claude`, `codex`, `gemini`, `ollama`, `opencode` and `qwen`, and takes any other command that reads the question from standard input. Whole games were played this way in OpenCode, Codex, Gemini CLI and Qwen Code with the stand-in AI. Ollama follows its documentation and hasn't been tried.
+3. **By hand,** in any chat, with a new chat for each turn: [how](skills/dice-table/references/by-hand.md). Slow, but it works.
+
+In a plain chat with none of these, the game **doesn't work**: one AI playing everyone knows every secret, and the skill says so instead of pretending.
+
+### What you need
+
+Python 3.8 or newer, and nothing else.
 
 ## dice-table
 
 The character says what they try. The master writes what is at stake. Then a script rolls, and what falls stands, even when it ruins the master's plan.
 
-> **Try:** "Three people stuck in a lift on New Year's Eve. Play it in 4 rounds, with the players on Haiku."
+> **Try:** "Three people stuck in a lift on New Year's Eve. Play it in 4 rounds, with a cheaper model for the players."
 
 ### What a roll looks like
 
@@ -82,10 +134,11 @@ When the story brings in something the rules don't cover, the master can make on
 
 ### What it costs
 
-At most **rounds × (players + 3) + 1** calls to agents. Three players in 4 rounds make up to 25. Choose the models in the game file: by default the master is on Opus and the players on Sonnet.
+At most **rounds × (players + 3) + 1** calls to agents. Three players in 4 rounds make up to 25. Choose the models in the game file, by the names your program uses. In Claude Code, the skill puts the master on Opus and the players on Sonnet if you say nothing. Elsewhere, everyone uses the model of your session.
 
 ```
 python skills/dice-table/scripts/dice.py 1d20+1d6 --target 12
+python skills/dice-table/scripts/play.py games/01-name --with opencode
 python skills/dice-table/scripts/tests.py
 ```
 
@@ -105,7 +158,7 @@ The rules are two short pages in [`references`](skills/dice-table/references). T
 
 ## Known limits
 
-- **It has been played three times so far, with every agent on Opus:** two full games in Portuguese and a one-round game in English. Cheaper models as players haven't been tried yet, and their lines may be simpler.
+- **It has been played three times so far, with every agent on Opus:** two full games in Portuguese and a one-round game in English. Cheaper models, and models from other companies, haven't been tried yet. Their lines may be simpler, and they may get the format wrong more often: the script asks again up to three times.
 - The agents are told to open only their own sheet. Nothing in the script stops one from opening another file.
 - The log shows if someone changed a line. It can't stop someone from rebuilding the whole file.
 - In our test of character-table, the improvised scene as a whole dragged, and a plain revision read better. The best lines came from the table, though, and that's what it is for.

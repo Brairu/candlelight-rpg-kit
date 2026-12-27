@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Tests for the dice and the table. Run: python tests.py"""
 import json
+import sys
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
 
+import ask as a
 import dice as d
+from play import play
 from table import Table, new
 
 
@@ -79,10 +82,10 @@ class Game(unittest.TestCase):
     RISK["pass"] = "p"
     WORLD = dict(happens="w", harm=None, harmed=[])
 
-    def setup_game(self, folder, seed="t", rounds=3):
+    def setup_game(self, folder, seed="t", rounds=3, models=None, own=()):
         card = dict(age=30, looks="l", background="b", good_at="g", bad_at="b", wants="w")
         game = dict(title="T", rounds=rounds, seed=seed, place="P", tone="T", only_the_master_knows="TRUTH",
-                    people=[dict(card, name=n, hides=f"SECRET-{n}") for n in ("Ann", "Ben", "Cal")])
+                    models=models, people=[dict(card, name=n, hides=f"SECRET-{n}", model=dict(own).get(n)) for n in ("Ann", "Ben", "Cal")])
         Path(folder, "game.json").write_text(json.dumps(game), encoding="utf-8")
         new(folder)
 
@@ -156,6 +159,49 @@ class Game(unittest.TestCase):
             for x in ("PLACE-TWO", "MUD -1d4", "CHANCE?", "ONLY-CAL"):
                 self.assertIn(x, page)
 
+    def test_a_model_is_only_named_by_whoever_plays(self):
+        with tempfile.TemporaryDirectory() as f:
+            self.setup_game(f)
+            self.assertEqual(Table(f).pending["model"], "")
+        with tempfile.TemporaryDirectory() as f:
+            self.setup_game(f, models={"master": "any/big", "players": "any-small"}, own={"Ben": "mine:7b"})
+            t = self.answer(f, self.opening("Ann", order=["Ann", "Ben", "Cal"]))
+            for name in ("Ann", "Ben", "Cal"):
+                self.assertEqual((t.pending["role"], t.pending["model"]), (name, "mine:7b" if name == "Ben" else "any-small"))
+                t = self.answer(f, self.turn(name))
+            self.assertEqual(t.pending["model"], "any/big")
+
+    def test_it_plays_by_itself(self):
+        """Every prompt starts from zero, holds one role and one sheet, and never someone else's secret."""
+        seen = []
+
+        def someone(text, program, model):
+            t = Table(f)
+            e = t.pending
+            seen.append((e["role"], text, model))
+            self.assertEqual(program, "any")
+            self.assertNotIn("answer only: done", text)
+            if len(seen) == 4:
+                raise a.AskError("the network fell")
+            if e["phase"] == "play":
+                return "Here is my answer.\n" + self.turn(e["role"])
+            if e["phase"] == "judge":
+                return json.dumps(dict(stakes=[self.RISK], world=self.WORLD))
+            return json.dumps(self.opening((t.at_risk() or [None])[0]))
+
+        with tempfile.TemporaryDirectory() as f:
+            self.setup_game(f, rounds=2)
+            with self.assertRaises(a.AskError):
+                play(f, "any", "spare", someone)
+            page = Path(play(f, "any", "spare", someone))  # the same line again goes on from there
+            self.assertIn("PLACE-ONE", page.read_text(encoding="utf-8"))
+            self.assertTrue(Table(f).over)
+        for role, text, _ in seen:
+            self.assertEqual("You are the master of a role-playing table" in text, role == "master")
+            for other in {"Ann", "Ben", "Cal"} - {role} if role != "master" else ():
+                self.assertNotIn(f"SECRET-{other}", text)
+        self.assertEqual({m for _, _, m in seen}, {"spare"})
+
     def test_same_seed_same_game(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             x, y = ([e["total"] for e in self.play(f).ev if "groups" in e] for f in (a, b))
@@ -205,6 +251,36 @@ class Game(unittest.TestCase):
             t = self.answer(f, dict(effects=[effect], world=w))
             hurt = [e for e in t.ev if e["kind"] == "harm" and e["act"] == "rule Mud"]
             self.assertEqual([(e["who"], e["breath"]) for e in hurt], [("Cal", 10 - hurt[0]["total"])])
+
+
+class Ask(unittest.TestCase):
+    def run_code(self, code, text="hi", **k):
+        with tempfile.TemporaryDirectory() as t:
+            file = Path(t, "fake.py")
+            file.write_text(code, encoding="utf-8")
+            exe, file = Path(sys.executable).as_posix(), file.as_posix()
+            return a.ask(text, f'"{exe}" "{file}" {{model}}', k.pop("model", "m"), **k)
+
+    def test_it_starts_from_zero(self):
+        out = self.run_code("import os, sys\nsys.stdin.reconfigure(encoding='utf-8'); sys.stdout.reconfigure(encoding='utf-8')\n"
+                            "print('\\x1b[1m<think>hm</think>', sys.argv[1], os.listdir('.'), sys.stdin.read())", "caf\u00e9 \u2603", model="x/y:7b")
+        self.assertEqual(out, "x/y:7b [] caf\u00e9 \u2603")
+
+    def test_it_says_what_went_wrong(self):
+        for code, why in (("import sys; sys.exit('no key')", "no key"), ("pass", "no answer")):
+            with self.assertRaisesRegex(a.AskError, why):
+                self.run_code(code)
+        with self.assertRaisesRegex(a.AskError, "didn't answer"):
+            self.run_code("import time; time.sleep(9)", minutes=.01)
+        with self.assertRaisesRegex(a.AskError, "isn't installed"):
+            a.ask("hi", "no-such-program-here")
+        with self.assertRaisesRegex(a.AskError, "name of a model"):
+            a.ask("hi", "ollama")
+
+    def test_known_programs(self):
+        for name in a.PROGRAMS:
+            self.assertEqual(a.command(name, "m")[-1], "m")
+        self.assertNotIn("--model", a.command("codex"))
 
 
 if __name__ == "__main__":

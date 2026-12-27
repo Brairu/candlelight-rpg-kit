@@ -1,7 +1,7 @@
 ---
 name: game-master
 description: Master of a dice-table game. Narrates, writes the stakes before each die, and makes a rule when one is missing. Called by the table, twice a round. Do not use outside the table.
-model: opus
+model: inherit
 omitClaudeMd: true
 tools: Read, Write
 ---

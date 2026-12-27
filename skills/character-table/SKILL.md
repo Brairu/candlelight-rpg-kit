@@ -2,11 +2,11 @@
 name: character-table
 description: >
   Plays out a dialogue scene like a tabletop role-playing game: a game master describes the place and
-  what happens, and each character is a subagent who speaks and acts on their turn knowing only what that
+  what happens, and each character is a separate agent who speaks and acts on their turn knowing only what that
   person knows. The result goes next to the original so the author can compare, and never enters the text
   by itself. Use when the author asks for the character table, "let the characters talk" or
   "simulate this conversation", or wants to see another version of an important dialogue. Works for a
-  novel, a script or a new story. Needs subagents (Claude Code or Cowork). Do not use to adjust a few
+  novel, a script or a new story. Needs agents, or permission to run commands. Do not use to adjust a few
   lines or to revise a whole chapter, nor to play a game where dice decide: that is dice-table.
 ---
 
@@ -18,7 +18,11 @@ A writer alone knows everything, so their characters answer knowing too much. At
 
 The table spends many calls. Use it for a conversation that matters: a fight, a confession, a secret, a goodbye, a reunion. For an ordinary scene, a plain revision is enough.
 
-**No subagents here?** In a plain chat, say so, and offer a plain revision of the dialogue instead. Don't play every part yourself and call it the table: you'd know everyone's secrets, which is the thing it exists to prevent.
+**Each turn starts from zero.** The character must never see this conversation, because you have read everyone's cards. Take the first way that is possible here:
+
+1. **With agents.** `character` and `scene-director` are in your list (installed as a plugin, with its name in front: `candlelight-rpg-kit:character`). If you have agents but not these, use a general one and put `references/character.md` or `references/scene-director.md` at the start of the message. **In Codex, ask for an empty context: `fork_turns: "none"`, or `fork_context: false` where that is the option.** Otherwise it may hand over the whole conversation.
+2. **With no agents, but you can run commands.** Write the turn in a file and ask a fresh AI: `python scripts/ask.py --with opencode references/character.md turn.txt`. It takes `claude`, `codex`, `gemini`, `ollama`, `opencode`, `qwen` or a full command, and `--model NAME`. Send everything in each turn, since nobody remembers the last one.
+3. **Neither,** as in a plain chat. Say so, and offer a plain revision of the dialogue instead. Don't play every part yourself and call it the table: you'd know everyone's secrets, which is the thing it exists to prevent.
 
 ## Who does what
 
@@ -28,7 +32,7 @@ The table spends many calls. Use it for a conversation that matters: a fight, a 
 | Character | the `character` agent, one per person | performs |
 | Director | the `scene-director` agent, once, at the end | choosing and stitching is the hard part |
 
-When installed as a plugin, the agents' names carry the plugin's name in front, as in `candlelight-rpg-kit:character`.
+**Models.** Any will do. In Claude Code, call the `character` on `sonnet` and the `scene-director` on `opus`, unless the author chose others. Anywhere else, use the models the author names, or the one the session is on.
 
 ## 1. Prepare
 
@@ -54,7 +58,7 @@ On each turn, send the `character`:
 
 They return three lines: `DOES`, `SAYS` and `INSIDE`. `INSIDE` is for the game master and the director only. Never pass it to the others.
 
-If the same subagent can be continued between turns, send only what changed. If not, send everything again, with what they have lived through summarized.
+If the same agent can be continued between turns, send only what changed. If not, send everything again, with what they have lived through summarized.
 
 **The order needn't be fixed.** Whoever was provoked goes first. If someone would cut the other off, let them.
 

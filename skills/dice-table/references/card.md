@@ -5,7 +5,7 @@ One file per game. A ready example is in `example-game.json`.
 - **title**, **rounds** (4 or 5 makes a short game), **seed** (only to repeat a game; normally `null`).
 - **language**: the language of the narration and the lines. The labels stay in English.
 - **replies**: how many people per round may answer a request before the dice. Normally 1; 0 costs less.
-- **models**: `{"master": "opus", "players": "sonnet"}`. One person can have their own: put `"model": "haiku"` on their card.
+- **models**: `{"master": "", "players": ""}`. Empty means the model of the session. Write any name your program accepts, such as `"opus"` and `"sonnet"` in Claude Code, `"deepseek/deepseek-flash"` in OpenCode or `"qwen3"` in Ollama. A stronger model for the master pays off most. One person can have their own: put `"model"` on their card.
 - **only_the_master_knows**: what is really going on, what gets worse with time, what nobody has found out. Write the situation, never the ending.
 - **place**: where it is, light, sound, weather, what can be picked up. Everyone reads it.
 - **tone**: the feeling, the limits, what stays out, and how it may end.

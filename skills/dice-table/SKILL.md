@@ -2,11 +2,11 @@
 name: dice-table
 description: >
   Plays a short tabletop role-playing game with real dice: a master agent narrates and makes the rules,
-  each character is a separate, cheaper agent who only knows what they saw and heard, and a Python script
+  each character is a separate agent who only knows what they saw and heard, and a Python script
   rolls D4, D6, D8, D10, D12 and D20 and keeps every roll in a log that shows tampering. Ends with a
   journal page to read. Use when someone asks for an RPG session, a table with dice, "play a story with
   agents", "let luck decide" or a game to test a story idea, in any language and any genre. Needs
-  subagents and Python (Claude Code). Do not use to find lines for a scene that already exists: that is
+  Python, and either agents or permission to run commands. Do not use to find lines for a scene that already exists: that is
   character-table.
 ---
 
@@ -21,16 +21,20 @@ The fun is that nobody runs the story alone. The character chooses what to try, 
 | Player | the `player` agent, one call per turn of each character | tries, talks, hides |
 | Luck | `scripts/dice.py` | rolls and writes it down |
 
-No subagents here? Say so and stop. One AI playing every part knows every secret, and the game loses its point.
+## Which way to play
 
-Installed as a plugin, the agents carry its name in front: `candlelight-rpg-kit:game-master`.
+One AI playing every part knows every secret, and the game loses its point. So each call has to start from zero. Take the first that is possible here:
+
+1. **With agents.** The `game-master` and `player` agents are in your list (installed as a plugin, they carry its name in front: `candlelight-rpg-kit:game-master`). If you have agents but not these two, use a general one and put in front of the message: "First read your role in (this skill's folder)/references/game-master.md", or `player.md`. Each must begin with an empty context. **In Codex, ask for it: `fork_turns: "none"`, or `fork_context: false` where that is the option.** Otherwise it may hand over this whole conversation, secrets included.
+2. **With no agents, but you can run commands.** After setting up (section 1), `scripts/play.py` plays the whole game by itself, opening the program again for each call: `python scripts/play.py games/01-name --with opencode`. It takes `claude`, `codex`, `gemini`, `ollama`, `opencode`, `qwen` or a full command, and `--model NAME`. It can take a long while, and it goes on from where it stopped if you run it again.
+3. **Neither.** Say so and stop. Someone patient can still play by hand, with a new chat for each call: `references/by-hand.md`.
 
 ## 1. Set up
 
 1. Ask for what is missing in **one** message: the idea, who is in it, any limit of tone. If the person says "make it up", make it up and go on.
 2. Create `games/NN-name/game.json` in the person's project, from `references/example-game.json`. `references/card.md` says what goes in each field. Make a new story: don't reuse characters or places from the person's own work unless they ask.
 3. Set `language` to the language the person is writing in.
-4. Models: `"master": "opus"`, `"players": "sonnet"` is the default. Change it in the file, for everyone or for one person.
+4. Models: any the program accepts, for everyone or for one person. In Claude Code, write `"master": "opus"` and `"players": "sonnet"` unless the person chose others. Anywhere else, leave them empty, and everyone uses the model of the session, or write the names the person gives you. Some programs can't change the model at each call: there, it is chosen when the agents are installed.
 5. Say what it costs before starting: at most **rounds × (players + 3) + 1** calls. Three players in 4 rounds make up to 25. To spend less, cut rounds or set `"replies": 0`.
 
 ## 2. Play
@@ -43,12 +47,10 @@ python scripts/table.py new games/01-name
 
 It answers with a call: agent, model and message. Repeat until it says the game is over:
 
-1. Call **that agent, on that model, with that message**, and add nothing. One at a time, waiting for it to finish.
+1. Call **that agent, on that model, with that message**, and add nothing. "The same as this session" means naming no model. One at a time, waiting for it to finish.
 2. Run `python scripts/table.py step games/01-name`. It stores the answer, rolls the announced dice and shows the next call.
 
 If the agent never wrote its answer, run `table.py redo`. If the format was wrong, `step` asks again by itself, up to three times.
-
-If the two agents aren't available, use a general agent and put in front of the message: "First read your role in (this skill's folder)/../../agents/game-master.md" (or `player.md`).
 
 **What the table never does:**
 - edit an answer, a roll or `game.jsonl`, not even to fix an ugly sentence;

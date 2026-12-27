@@ -89,6 +89,8 @@ CLOSE = """This is the last narration. Tell what the last dice led to and end th
 
 
 class Table:
+    fallback = ""  # the model of whoever has none in game.json. Empty means the one the session is on
+
     def __init__(self, folder):
         self.folder = Path(folder).resolve()
         file = self.folder / "game.json"
@@ -334,9 +336,9 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
             role, phase, attempt = "master", self.phase, 1
             if phase == "open" and (self.round >= self.game["rounds"] or not self.alive):
                 phase = "close"
-        models = self.game.get("models", {})
-        model = models.get("master", "opus") if role == "master" else \
-            self.people[role].get("model") or models.get("players", "sonnet")
+        models = self.game.get("models") or {}
+        model = (models.get("master") if role == "master" else self.people[role].get("model") or models.get("players")) \
+            or self.fallback
         text = self.master_sheet(phase) if role == "master" else self.player_sheet(role)
         if error:
             text += f"\n\nThe last answer didn't work: {error}\nAnswer again, fixing only that."
@@ -352,7 +354,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
     def show_call(self):
         e = self.pending
         print(f"\nCALL {e['n']}: {e['role']}")
-        print(f"agent: {'game-master' if e['role'] == 'master' else 'player'}   model: {e['model']}")
+        print(f"agent: {'game-master' if e['role'] == 'master' else 'player'}   model: {e['model'] or 'the same as this session'}")
         print(f"message: Read {(self.folder / e['sheet']).as_posix()} and write your answer to "
               f"{(self.folder / e['answer']).as_posix()}. Don't open any other file.")
 
@@ -664,8 +666,8 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
             print(f"  rule made in round {r['round']}: {r['name']}. {r['text']}")
 
 
-def new(folder):
-    t = Table(folder)
+def new(folder, table=Table):
+    t = table(folder)
     if t.ev:
         raise DiceError("there is already a game in that folder. Use another one: the log is never erased")
     g = t.game
@@ -683,7 +685,7 @@ def new(folder):
     g["rounds"] = int(g["rounds"])
     t.add("start", game=g)
     top = g["rounds"] * (len(t.names) + 2 + int(g.get("replies", 1))) + 1
-    print(f"Game created. It will spend up to {top} subagent calls, not counting repeats for a broken format.")
+    print(f"Game created. It will spend up to {top} calls, not counting repeats for a broken format.")
     t.step()
 
 
