@@ -351,6 +351,38 @@ class Game(unittest.TestCase):
         self.assertEqual(leaks("de costas, tira os cento e oitenta do bolso e enfia as notas dentro da lata", hides, public), ["bolso"])
         self.assertEqual(leaks("segura a lata da rifa com as duas mãos e levanta devagar", hides, public), [])
 
+    def test_the_master_cant_tell_a_secret(self):
+        hides = "Bought the cake at a bakery in the next town. The receipt with her name is under the cardboard."
+        loud, quiet = "From under the cake comes a receipt that says Bakery.", "The corner of a wet paper shows under the cake."
+        scene = lambda text, **k: self.opening("Ben", scenes=[dict(to="all", text=text)], order=["Ann", "Ben", "Cal"], **k)
+        with tempfile.TemporaryDirectory() as f:
+            self.begin(f, hides=hides)
+            for n in ("Ann", "Ben", "Cal"):
+                self.answer(f, self.turn(n))
+            t = self.answer(f, dict(world=self.WORLD))
+            for bad in (scene(loud), scene(quiet, secrets={"Ben": "the receipt is from a bakery"})):
+                with self.assertRaisesRegex(d.DiceError, "too much of Ann's secret"):
+                    t.read_master(json.dumps(bad), "open")
+            for good in (scene(quiet), scene(quiet, secrets={"Ann": "the receipt from the bakery is coming loose"})):
+                t.read_master(json.dumps(good), "open")  # the owner may be told everything
+            t = self.answer(f, scene(loud))
+            self.assertEqual((t.pending["role"], t.pending["attempt"]), ("master", 2))
+            self.assertEqual(self.answer(f, scene(loud)).pending["role"], "Ann")  # asked once, no more
+
+    def test_what_a_die_has_shown_can_be_told(self):
+        hides = "Bought the cake at a bakery in the next town. The receipt with her name is under the cardboard."
+        for target in (25, 5):
+            with tempfile.TemporaryDirectory() as f:
+                self.begin(f, hides=hides, seed="fixed")
+                for n in ("Ann", "Ben", "Cal"):
+                    self.answer(f, self.turn(n).replace("PUSHES: yes", "PUSHES: no"))
+                stakes = dict(self.RISK, who="Cal", adds=[], target=target, harm=None, scrape="s", fail="The receipt from the bakery falls out.")
+                t = self.answer(f, dict(stakes=[stakes], world=self.WORLD))
+                rolled = next(e for e in t.ev if e["kind"] == "roll")["result"]
+                scene = self.opening("Ben", scenes=[dict(to="all", text="Everyone sees the receipt from the bakery.")])
+                scene["scenes"][0]["to"] = ["Ann", "Ben", "Cal"]
+                self.assertEqual(t.given_away(scene) == "", rolled == "fail")
+
     def test_nothing_is_easy(self):
         with tempfile.TemporaryDirectory() as f:
             t = self.begin(f)
@@ -379,6 +411,16 @@ class Ask(unittest.TestCase):
         out = self.run_code("import os, sys\nsys.stdin.reconfigure(encoding='utf-8'); sys.stdout.reconfigure(encoding='utf-8')\n"
                             "print('\\x1b[1m<think>hm</think>', sys.argv[1], os.listdir('.'), sys.stdin.read())", "caf\u00e9 \u2603", model="x/y:7b")
         self.assertEqual(out, "x/y:7b [] caf\u00e9 \u2603")
+
+    def test_claude_carries_nothing_along(self):
+        cmd = a.command("claude", "haiku")
+        for flag in ("--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"):
+            self.assertIn(flag, cmd)
+        self.assertEqual((cmd[cmd.index("--tools") + 1], cmd[cmd.index("--setting-sources") + 1], cmd[-2:]), ("", "", ["--model", "haiku"]))
+
+    def test_it_says_how_to_sign_in(self):
+        with self.assertRaisesRegex(a.AskError, "signed in on this terminal first"):
+            self.run_code("import sys; sys.exit('Not logged in. Please run /login')")
 
     def test_it_says_what_went_wrong(self):
         for code, why in (("import sys; sys.exit('no key')", "no key"), ("pass", "no answer")):

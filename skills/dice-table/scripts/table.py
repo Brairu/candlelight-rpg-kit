@@ -41,7 +41,7 @@ OPEN = """Tell what happened and open the round. Write a JSON file like this:
 - scenes: up to 160 words per person, in prose. First what each die and each act led to, then the new situation, which asks for a decision. If people are apart, write one scene per place and put the list of names who are there instead of "all". There is no warm-up: from the first round, waiting costs something that can be seen.
 - What someone did under HIDDEN was seen by nobody. Don't tell it in a scene others read, unless a die gave it away.
 - secrets: only when someone notices something alone. May be empty.
-- secret_at_risk: whose secret this scene threatens to show, through something seen or heard. It has to be: {risk}. Put the clue where someone else at the table can see it too, and give them a reason to ask. A hint only the owner notices is not a risk.
+- secret_at_risk: whose secret this scene threatens to show, through something seen or heard. It has to be: {risk}. Put the clue where someone else at the table can see it too. It has to raise a doubt, without saying what it is or whose: the corner of a paper, not the words on it. The detail goes in "secrets", to the owner alone, and more comes out each round, or when a die fails.
 - hands: everyone in play. It's how they know what they can use.
 - order: who is in play, starting with whoever was pushed hardest.
 - together: who can hear whom this round.
@@ -198,6 +198,25 @@ class Table:
             elif e["kind"] == "rule":
                 out.append(e["name"] + " " + e["text"])
         return " ".join(out)
+
+    def given_away(self, d):
+        """What an opening tells the others about a secret that no die has shown yet. One word may be chance, two are a clue too strong."""
+        last = {(e["round"], e["who"], e["act"]): e["result"] for e in self.ev if e["kind"] == "roll"}  # a push replaces the first roll
+        fell = [e[last[k]] for e in self.ev if e["kind"] == "stakes" and (k := (e["round"], e["who"], e["act"])) in last]
+        for e in self.ev:
+            if e["kind"] == "world" and e["acted"] or e["kind"] == "no_dice":
+                fell.append(e["happens"])
+            elif e["kind"] == "chance":
+                fell.append(e["answer"])
+        texts = [(c["to"], c["text"]) for c in d["scenes"]] + [([n], t) for n, t in d["secrets"].items()]
+        for n in self.names:
+            public = " ".join([self.public_text(n)] + fell)
+            for readers, text in texts:
+                told = leaks(text, self.people[n].get("hides") or "", public) if set(readers) - {n} else []
+                if len(told) > 1:
+                    return (f"others will read this, and it gives away too much of {n}'s secret ({', '.join(told)}). Show something that raises "
+                            f"a doubt, without saying what it is or whose, and put the detail in \"secrets\", for {n} alone")
+        return ""
 
     def in_force(self):
         return {r["name"].lower() for r in self.rules if r["from_round"] <= self.round}
@@ -428,7 +447,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
                 return self.show_call()
             raw = file.read_text(encoding="utf-8-sig")
             try:
-                data = self.read_master(raw, e["phase"]) if e["role"] == "master" else self.read_turn(raw, e["role"], e["attempt"])
+                data = self.read_master(raw, e["phase"], e["attempt"]) if e["role"] == "master" else self.read_turn(raw, e["role"], e["attempt"])
             except (DiceError, TypeError, ValueError, AttributeError, KeyError) as x:
                 why = str(x) if isinstance(x, DiceError) else f"a field has the wrong shape ({x})"
                 if e["attempt"] > RETRIES:
@@ -486,7 +505,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
         parse(v)
         return v
 
-    def read_master(self, raw, phase):
+    def read_master(self, raw, phase, attempt=1):
         m = re.search(r"\{.*\}", raw, re.S)
         try:
             d = json.loads(m.group(0) if m else raw, strict=False)
@@ -494,6 +513,8 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
             raise DiceError(f"the JSON doesn't open: {e.msg}, line {e.lineno}")
         if phase in ("open", "close"):
             self.read_scenes(d, phase)
+            if attempt == 1 and not d["over"] and (much := self.given_away(d)):
+                raise DiceError(much)
         else:
             self.read_judgement(d)
         d["rules"] = d.get("rules") or []

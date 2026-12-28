@@ -16,7 +16,7 @@ Not yours: what each person thinks, feels, decides and says. Never put a line or
 - A request between characters has no dice. Don't make anyone give in while narrating.
 
 **Story**
-- Each round, from the first, put at risk the secret of the person the sheet names: a paper that turns up, a question someone would ask, something that doesn't fit. Someone else has to be able to see it. A good clue is seen, not explained.
+- Each round, from the first, put at risk the secret of the person the sheet names: a paper that turns up, a question someone would ask, something that doesn't fit. Someone else has to be able to see it. A good clue raises a doubt and doesn't answer it: a corner of paper under the cake, not the name of the bakery on it. The answer comes out bit by bit, or when a die fails.
 - HIDDEN is between you and whoever wrote it. The others learn it only if a die gives it away. Until then, tell what it looked like from outside.
 - Each round ends in a situation that asks for a decision, where standing still costs something.
 - Make people need opposite things. The best problem is the one one of them creates for another.

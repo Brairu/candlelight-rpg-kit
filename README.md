@@ -74,6 +74,8 @@ The game only works if nobody knows too much. There are three ways, and the skil
    python skills/dice-table/scripts/play.py games/01-name --with ollama --model qwen3
    ```
 
+   This is also the cheap way, because each call carries one role and one sheet and nothing else. The program has to be signed in on the terminal first: for `claude`, run `claude auth login` once, even if you already use the app.
+
    It knows `claude`, `codex`, `gemini`, `ollama`, `opencode` and `qwen`, and takes any other command that reads the question from standard input. Whole games were played this way in OpenCode, Codex, Gemini CLI and Qwen Code with the stand-in AI. Ollama follows its documentation and hasn't been tried.
 3. **By hand,** in any chat, with a new chat for each turn: [how](skills/dice-table/references/by-hand.md). Slow, but it works.
 
@@ -129,7 +131,7 @@ When the story brings in something the rules don't cover, the master can make on
 - **Real luck.** Numbers come from the operating system, not from the AI. Add a seed if you want to repeat a game.
 - **Stakes before dice.** They're in the log before the first die falls.
 - **A log that shows tampering.** Every line is sealed with the one before.
-- **Secrets.** Each agent gets a sheet with only what that person saw and heard. What a character does goes in two lines, one that anyone near can see and one that stays out of sight. If the open line holds a word from their own secret, it goes back.
+- **Secrets.** Each agent gets a sheet with only what that person saw and heard. What a character does goes in two lines, one that anyone near can see and one that stays out of sight. If the open line holds a word from their own secret, it goes back. So does an opening by the master that tells the others too much.
 - **Nothing is easy.** No risk passes more than 55% of the time, or 45% for the person whose secret is in danger that round. If the master writes a softer number, the script raises it before the dice.
 - **Lines that answer.** Each sheet ends with what was just done and said, and lists the expressions that person has worn out.
 - **Asking has no dice.** Whoever hears a request decides, and can answer right away.
@@ -160,9 +162,19 @@ The rules are two short pages in [`references`](skills/dice-table/references). T
 
 ## Known limits
 
-- **It has been played five times so far, all on Claude.** Four games had every agent on Opus. One, on version 1.0, had the master on Sonnet and the players on Haiku. The dice and the format worked, but a player gave away a secret in the open line, the lines repeated and barely answered each other, and the first two rounds were too easy. Version 1.2 changed those three things. The same story, played again on Opus, showed none of them. **It hasn't been played again on the smaller models yet.**
+- **It has been played six times so far, all on Claude.** Four games had every agent on Opus, and two had the master on Sonnet and the players on Haiku, with the same story and the same cards:
+
+  | On small models | Version 1.0 | Version 1.2 |
+  |---|---|---|
+  | Secrets | a player wrote one in the open line | no player gave one away, but the master's first scene said too much |
+  | Lines | repeated, and barely answered each other | answered each other; one pet name fell from 4 lines in 5 to 2 in 5, so it isn't gone |
+  | Dice | no act failed in the whole game | first round passed, second was mixed, both acts failed in the third |
+  | Rules made by the master | none | one, and it counted |
+  | Tokens | about 2.3 million, cache included, with general agents | about 155,000, with `play.py` and a bare `claude` command |
+
+  The two token counts come from different meters, so take the difference as rough. Version 1.2.1 makes that bare command the default, and sends back an opening that tells too much of a secret. **That last check has passed its tests but hasn't been through a whole game yet.** And one game on small models doesn't prove the next one will go as well.
 - Models from other companies haven't been tried. They may get the format wrong more often: the script asks again up to three times.
-- The check for secrets compares words. "A hundred and eighty" doesn't match "180", and a secret told in quite different words gets through.
+- The check for secrets compares words. "A hundred and eighty" doesn't match "180", and a secret told in quite different words gets through. It can also stop at an innocent word: then it costs one more call, never the game.
 - The agents are told to open only their own sheet. Nothing in the script stops one from opening another file.
 - The log shows if someone changed a line. It can't stop someone from rebuilding the whole file.
 - In our test of character-table, the improvised scene as a whole dragged, and a plain revision read better. The best lines came from the table, though, and that's what it is for.

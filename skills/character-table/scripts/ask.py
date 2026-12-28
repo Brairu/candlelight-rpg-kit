@@ -22,7 +22,8 @@ import tempfile
 from pathlib import Path
 
 PROGRAMS = {  # the command, and how it takes a model
-    "claude": (["claude", "-p", "--tools", "", "--no-session-persistence"], ["--model"]),
+    "claude": (["claude", "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+                "--no-session-persistence", "--system-prompt", "Follow the instructions you are given."], ["--model"]),
     "codex": (["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only"], ["--model"]),
     "gemini": (["gemini", "--skip-trust"], ["--model"]),
     "ollama": (["ollama", "run", "--nowordwrap", "--hidethinking"], []),
@@ -62,6 +63,8 @@ def ask(text, program, model="", minutes=10):
     out = re.sub(r"<think>.*?</think>", "", out, flags=re.S).strip()
     if r.returncode or not out:
         why = (r.stderr.strip() or out or "no answer")[-600:]
+        if re.search(r"not logged in|unauthorized|/login", why, re.I):
+            why += f"\n{cmd[0]} has to be signed in on this terminal first" + (": claude auth login" if program == "claude" else "")
         raise AskError(f"{cmd[0]} stopped with code {r.returncode}: {why}")
     return out
 

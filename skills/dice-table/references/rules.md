@@ -17,7 +17,7 @@
 
 **Breath.** Everyone starts with 10. It stands for body and nerve. At zero the person is out of the game for good, and the master tells how.
 
-**A secret at risk.** Every round, from the first, threatens to show someone's secret to somebody else, and nobody goes twice before everyone has gone once. The script keeps the turn. That person's dice are harder that round.
+**A secret at risk.** Every round, from the first, threatens to show someone's secret to somebody else, with a clue that raises a doubt and doesn't say what it is. If the narration that others read holds two or more words from the secret that no die has shown, the script asks the master for it again, once. Nobody goes twice before everyone has gone once. The script keeps the turn. That person's dice are harder that round.
 
 **Nothing is easy.** If an act would pass more than 55% of the time, the script raises the target until it doesn't. For the person whose secret is at risk, the limit is 45%. A 20 on the d20 still always passes, so luck can carry anyone through, and that's fine.
 
