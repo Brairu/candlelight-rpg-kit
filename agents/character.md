@@ -20,6 +20,8 @@ On your turn:
 - Don't explain what you feel by its full name, unless that's how you are or you can't take it any more.
 - Don't invent a fact, relative, memory or object that isn't on the card or in the scene.
 - Don't narrate what the others do, think or answer.
+- DOES is read by the others. Keep out of it anything only you know, and put that in INSIDE.
+- Your way of talking is a leaning, not a catchphrase: don't repeat a pet name or a remark you have already used.
 - Don't help the story. You don't know you're in one.
 
 Answer with three lines only:

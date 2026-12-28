@@ -95,6 +95,8 @@ def stakes(e, evs):
     rolls = [x for x in evs if x["kind"] == "roll" and x["who"] == e["who"] and x["act"] == e["act"]]
     defence = next((x for x in evs if x["kind"] == "defence" and x["against"] == e["who"]), None) if e.get("against") else None
     goal = f'against {h(e["against"]["who"])}\'s dice' if defence else f'against {e["target"]}'
+    if e.get("raised_from"):
+        goal += f' (the master wrote {e["raised_from"]}, too easy, and the script raised it)'
     adv = {1: " Advantage: two d20, the higher counts.", -1: " Disadvantage: two d20, the lower counts."}.get(e["advantage"], "")
     b = [f'<div class="stakes" id="d{rolls[0]["i"]}"><h3>{h(e["who"])}: {h(e["act"])}</h3>',
          f'<p class="small">{e["formula"].capitalize()}, {goal}. Written before the dice.{adv}</p>',
@@ -136,6 +138,7 @@ def round_html(evs, names):
             silent = e["says"].strip(" .").lower() in ("nothing", "")
             out.append(f'<div class="turn"><p class="n">{h(e["who"])}{" answers " + h(e["to"]) if e.get("reply") else ""}</p>'
                        + ("" if e.get("kept") else f'<p>{h(e["does"])}</p>')
+                       + (f'<p class="inside">Out of sight: {h(e["hidden"])}</p>' if e.get("hidden") else "")
                        + ("" if silent else f'<p class="line">“{h(e["says"])}”</p>')
                        + f'<p class="inside">Inside: {h(e["inside"])}</p></div>')
         elif k == "no_dice":
@@ -213,7 +216,7 @@ def write(t):
     bill = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (
         ("Calls to the master", sum(e["role"] == "master" for e in calls)),
         ("Calls to the players", sum(e["role"] != "master" for e in calls)),
-        ("Repeated for a broken format", sum(e["attempt"] > 1 for e in calls)),
+        ("Asked again", sum(e["attempt"] > 1 for e in calls)),
         ("Models", ", ".join(f"{h(who)} on {h(m or 'the model of the session')}" for who, m in models)),
         ("Luck", "seeded" if g.get("seed") else "from the system, no seed"),
         ("Log", "whole" if not t.log.verify() else "changed")))

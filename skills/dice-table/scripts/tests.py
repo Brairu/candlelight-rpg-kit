@@ -11,6 +11,7 @@ import ask as a
 import dice as d
 from play import play
 from table import Table, new
+from words import leaks, repeated, worn
 
 
 class Dice(unittest.TestCase):
@@ -251,6 +252,119 @@ class Game(unittest.TestCase):
             t = self.answer(f, dict(effects=[effect], world=w))
             hurt = [e for e in t.ev if e["kind"] == "harm" and e["act"] == "rule Mud"]
             self.assertEqual([(e["who"], e["breath"]) for e in hurt], [("Cal", 10 - hurt[0]["total"])])
+
+
+    # ---------- what is seen, what is said, how hard it is ----------
+    def begin(self, folder, opening=None, hides=None, **k):
+        """Up to Ann's first turn. Ann and Ben are together, Cal is far away."""
+        self.setup_game(folder, **k)
+        if hides:  # the card is read when the game starts, so start again with this secret
+            for f in Path(folder).glob("game.jsonl"):
+                f.unlink()
+            game = json.loads(Path(folder, "game.json").read_text(encoding="utf-8"))
+            game["people"][0]["hides"] = hides
+            Path(folder, "game.json").write_text(json.dumps(game), encoding="utf-8")
+            new(folder)
+        return self.answer(folder, self.opening("Ann", order=["Ann", "Ben", "Cal"], **(opening or {})))
+
+    @staticmethod
+    def sheet(t):
+        return (t.folder / t.pending["sheet"]).read_text(encoding="utf-8")
+
+    @staticmethod
+    def move(does, hidden="nothing", says="hello there"):
+        return f"DOES: {does}\nHIDDEN: {hidden}\nSAYS: {says}\nASKS: nobody\nINSIDE: i\nPUSHES: no"
+
+    MONEY = "Took 300 from the raffle tin on Wednesday. Has 180 in a pocket and has to put it back unseen."
+
+    def test_a_secret_in_the_open_line_goes_back(self):
+        with tempfile.TemporaryDirectory() as f:
+            self.begin(f, hides=self.MONEY)
+            slip = "turns around and takes the hundred and eighty out of her pocket"
+            t = self.answer(f, self.move(slip))
+            self.assertEqual((t.pending["role"], t.pending["attempt"]), ("Ann", 2))
+            for x in ("pocket", "HIDDEN", "OPENLY", slip):  # the reason, the way out, and what she wrote
+                self.assertIn(x, self.sheet(t))
+            t = self.answer(f, self.move("turns around and leans over the box", "puts the money in the box"))
+            self.assertEqual(t.pending["role"], "Ben")
+            self.assertIn("leans over the box", self.sheet(t))
+            self.assertNotIn("puts the money", self.sheet(t))
+            t = self.answer(f, self.turn("Ben"))
+            t = self.answer(f, self.turn("Cal"))
+            self.assertIn("Ann HIDDEN (nobody saw): puts the money", self.sheet(t))
+
+    def test_the_second_slip_is_kept_out_of_sight(self):
+        with tempfile.TemporaryDirectory() as f:
+            self.begin(f, hides=self.MONEY)
+            for _ in range(2):
+                t = self.answer(f, self.move("takes the money out of her pocket"))
+            self.assertEqual(t.pending["role"], "Ben")
+            self.assertNotIn("pocket", self.sheet(t))
+            self.assertIn("can't make out", self.sheet(t))
+            self.assertIn("pocket", t.turns("Ann")[0]["hidden"])
+
+    def test_showing_it_on_purpose(self):
+        with tempfile.TemporaryDirectory() as f:
+            self.begin(f, hides=self.MONEY)
+            t = self.answer(f, self.move("OPENLY: takes the money out of her pocket"))
+            self.assertIn("Ann DOES: takes the money out of her pocket", self.sheet(t))
+
+    def test_hidden_acts_have_hidden_dice(self):
+        with tempfile.TemporaryDirectory() as f:
+            self.begin(f)
+            self.answer(f, self.move("leans over the box", "UNSEEN"))
+            for n in ("Ben", "Cal"):
+                self.answer(f, self.turn(n))
+            t = self.answer(f, dict(stakes=[dict(self.RISK, act="STAKE-ACT", harm=None)], world=self.WORLD,
+                                    no_dice=[dict(who="Ann", happens="NO-DICE")]))
+            t = self.answer(f, self.opening("Ben", order=["Ben", "Ann", "Cal"]))
+            for who, sees in (("Ben", False), ("Ann", True)):
+                text = self.sheet(t)
+                self.assertEqual(t.pending["role"], who)
+                for x in ("STAKE-ACT", "NO-DICE", "UNSEEN"):
+                    self.assertEqual(x in text, sees, (who, x))
+                if who == "Ben":
+                    t = self.answer(f, self.turn(who))
+
+    def test_lines_answer_and_dont_repeat(self):
+        with tempfile.TemporaryDirectory() as f:
+            t = self.begin(f, dict(hands={"Ann": "a WRENCH"}))
+            self.assertIn("In your hands when the round began: a WRENCH", self.sheet(t))
+            t = self.answer(f, self.move("a", says="Well, my child, this rain will never stop tonight."))
+            self.assertIn("What just happened in front of you:\nAnn DOES: a\nAnn SAYS: Well", self.sheet(t))
+            for n in ("Ben", "Cal"):
+                self.answer(f, self.turn(n))
+            self.answer(f, dict(world=self.WORLD))
+            self.answer(f, self.opening("Ben", order=["Ann", "Ben", "Cal"]))
+            t = self.answer(f, self.move("b", says="Sit down, this rain will never stop."))
+            self.assertEqual((t.pending["role"], t.pending["attempt"]), ("Ann", 2))
+            self.assertIn("this rain will never stop", self.sheet(t).split("can't be used")[1])
+            t = self.answer(f, self.move("b", says="Well, my child, sit down."))
+            self.assertEqual(t.pending["role"], "Ben")
+        self.assertEqual(worn(["Well, my child, sit.", "Well, go, my child.", "nothing"], ["Ben"]), ['opening with "well"', '"my child"'])
+        self.assertEqual(repeated("no. nothing", ["no. nothing"]), "")
+
+    def test_the_words_of_a_real_slip(self):
+        """From a game with small models: the line gave away the raffle money, and the other player read it."""
+        hides = "Tirou 300 reais da lata da rifa na quarta para consertar a moto. Tem 180 no bolso e precisa pôr de volta sem ninguém ver."
+        public = "O bolo da quermesse. O armário da secretaria com a lata da rifa. O padre vem contar o dinheiro da rifa."
+        self.assertEqual(leaks("de costas, tira os cento e oitenta do bolso e enfia as notas dentro da lata", hides, public), ["bolso"])
+        self.assertEqual(leaks("segura a lata da rifa com as duas mãos e levanta devagar", hides, public), [])
+
+    def test_nothing_is_easy(self):
+        with tempfile.TemporaryDirectory() as f:
+            t = self.begin(f)
+            for n in t.names:
+                t = self.answer(f, self.turn(n))
+            def target(**k):
+                s = t.read_master(json.dumps(dict(stakes=[dict(self.RISK, **k)], world=self.WORLD)), "judge")["stakes"][0]
+                return s["target"], s.get("raised_from"), s["odds"]["pass"]
+            for who, top in (("Ben", .55), ("Ann", .45)):  # Ann has a secret at risk this round
+                new_target, before, chance = target(who=who, target=8)
+                self.assertEqual(before, 8)
+                self.assertLessEqual(chance, top)
+                self.assertGreater(d.odds("1d20+1d6", 0, new_target - 1)["pass"], top)
+            self.assertEqual(target(who="Ben", target=16)[:2], (16, None))
 
 
 class Ask(unittest.TestCase):

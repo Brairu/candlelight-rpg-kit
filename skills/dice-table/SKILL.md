@@ -25,7 +25,7 @@ The fun is that nobody runs the story alone. The character chooses what to try, 
 
 One AI playing every part knows every secret, and the game loses its point. So each call has to start from zero. Take the first that is possible here:
 
-1. **With agents.** The `game-master` and `player` agents are in your list (installed as a plugin, they carry its name in front: `candlelight-rpg-kit:game-master`). If you have agents but not these two, use a general one and put in front of the message: "First read your role in (this skill's folder)/references/game-master.md", or `player.md`. Each must begin with an empty context. **In Codex, ask for it: `fork_turns: "none"`, or `fork_context: false` where that is the option.** Otherwise it may hand over this whole conversation, secrets included.
+1. **With agents.** The `game-master` and `player` agents are in your list (installed as a plugin, they carry its name in front: `candlelight-rpg-kit:game-master`). If you have agents but not these two, use a general one and put in front of the message: "First read your role in (this skill's folder)/references/game-master.md", or `player.md`. If you can choose their tools, give them only reading and writing files: they need nothing else, and each call gets much cheaper. Each must begin with an empty context. **In Codex, ask for it: `fork_turns: "none"`, or `fork_context: false` where that is the option.** Otherwise it may hand over this whole conversation, secrets included.
 2. **With no agents, but you can run commands.** After setting up (section 1), `scripts/play.py` plays the whole game by itself, opening the program again for each call: `python scripts/play.py games/01-name --with opencode`. It takes `claude`, `codex`, `gemini`, `ollama`, `opencode`, `qwen` or a full command, and `--model NAME`. It can take a long while, and it goes on from where it stopped if you run it again.
 3. **Neither.** Say so and stop. Someone patient can still play by hand, with a new chat for each call: `references/by-hand.md`.
 
@@ -50,7 +50,7 @@ It answers with a call: agent, model and message. Repeat until it says the game 
 1. Call **that agent, on that model, with that message**, and add nothing. "The same as this session" means naming no model. One at a time, waiting for it to finish.
 2. Run `python scripts/table.py step games/01-name`. It stores the answer, rolls the announced dice and shows the next call.
 
-If the agent never wrote its answer, run `table.py redo`. If the format was wrong, `step` asks again by itself, up to three times.
+If the agent never wrote its answer, run `table.py redo`. If the format was wrong, or a player gave away their own secret or repeated a line, `step` asks again by itself. Just call the agent it names.
 
 **What the table never does:**
 - edit an answer, a roll or `game.jsonl`, not even to fix an ugly sentence;
@@ -78,7 +78,9 @@ If the game was dull, find the rule or the card that caused it, say which, chang
 
 The script guarantees what shouldn't depend on the master's memory: stakes written before the dice, a reason for each die, one act with dice per person, a new rule with a name and a number that only holds once everyone could read it, and whose secret is at risk. When the master breaks one of these, `step` sends the answer back with the reason.
 
-The fixed numbers are in `table.py` (breath 10, tension 3) and in `dice.py` (a scrape is missing by up to 3).
+It also watches the players: a line everyone reads that holds a word from the player's own secret goes back once, and so does a line that repeats an earlier one. It compares words, so a secret told in quite different words can still slip through.
+
+The fixed numbers are in `table.py` (breath 10, tension 4, the 55% and 45% limits) and in `dice.py` (a scrape is missing by up to 3).
 
 ## Just the dice
 

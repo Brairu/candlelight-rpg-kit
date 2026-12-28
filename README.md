@@ -111,7 +111,7 @@ They fell 17, 1, 1, 1 and 3. That's 17: he made it by one.
 
 | Formula | For | Dice |
 |---|---|---|
-| **Risk** | a person against the situation | 1d20 and what helps, against 8, 12, 16 or 20 |
+| **Risk** | a person against the situation | 1d20 and what helps, against 8, 12, 16 or 20, never an easy pass |
 | **Contest** | a person against a person | both roll, and one total is the other's target |
 | **Project** | work that takes time | one die a round, bigger with a better tool |
 | **Resist** | the place strikes first | 1d20 and what helps |
@@ -129,7 +129,9 @@ When the story brings in something the rules don't cover, the master can make on
 - **Real luck.** Numbers come from the operating system, not from the AI. Add a seed if you want to repeat a game.
 - **Stakes before dice.** They're in the log before the first die falls.
 - **A log that shows tampering.** Every line is sealed with the one before.
-- **Secrets.** Each agent gets a sheet with only what that person saw and heard.
+- **Secrets.** Each agent gets a sheet with only what that person saw and heard. What a character does goes in two lines, one that anyone near can see and one that stays out of sight. If the open line holds a word from their own secret, it goes back.
+- **Nothing is easy.** No risk passes more than 55% of the time, or 45% for the person whose secret is in danger that round. If the master writes a softer number, the script raises it before the dice.
+- **Lines that answer.** Each sheet ends with what was just done and said, and lists the expressions that person has worn out.
 - **Asking has no dice.** Whoever hears a request decides, and can answer right away.
 
 ### What it costs
@@ -158,7 +160,9 @@ The rules are two short pages in [`references`](skills/dice-table/references). T
 
 ## Known limits
 
-- **It has been played three times so far, with every agent on Opus:** two full games in Portuguese and a one-round game in English. Cheaper models, and models from other companies, haven't been tried yet. Their lines may be simpler, and they may get the format wrong more often: the script asks again up to three times.
+- **It has been played five times so far, all on Claude.** Four games had every agent on Opus. One, on version 1.0, had the master on Sonnet and the players on Haiku. The dice and the format worked, but a player gave away a secret in the open line, the lines repeated and barely answered each other, and the first two rounds were too easy. Version 1.2 changed those three things. The same story, played again on Opus, showed none of them. **It hasn't been played again on the smaller models yet.**
+- Models from other companies haven't been tried. They may get the format wrong more often: the script asks again up to three times.
+- The check for secrets compares words. "A hundred and eighty" doesn't match "180", and a secret told in quite different words gets through.
 - The agents are told to open only their own sheet. Nothing in the script stops one from opening another file.
 - The log shows if someone changed a line. It can't stop someone from rebuilding the whole file.
 - In our test of character-table, the improvised scene as a whole dragged, and a plain revision read better. The best lines came from the table, though, and that's what it is for.

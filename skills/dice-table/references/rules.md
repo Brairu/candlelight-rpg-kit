@@ -11,11 +11,15 @@
 
 **Asking has no dice.** A character can ask, argue, threaten or beg, and whoever hears it decides. If that person had already played this round, the script gives them a reply before the dice: they can give in, refuse, lie, or change what they were going to do. Convincing someone who belongs to the master, like a voice on the radio, is a risk.
 
+**In sight and out of sight.** What a character does goes in two lines. DOES is what anyone near sees. HIDDEN is what nobody sees, and only the master reads it. If DOES holds a word from the character's own secret, the script asks for it again, and if it happens twice, keeps the act out of sight. Someone who really wants to be seen starts the line with OPENLY. Doing something unseen next to a person who could notice is a contest.
+
 **Pushing.** Each person has one push per game. Whoever says they push rolls again on a fail. Failing twice adds 1d6 to the harm.
 
 **Breath.** Everyone starts with 10. It stands for body and nerve. At zero the person is out of the game for good, and the master tells how.
 
-**A secret at risk.** Every round threatens to show someone's secret, and nobody goes twice before everyone has gone once. The script keeps the turn.
+**A secret at risk.** Every round, from the first, threatens to show someone's secret to somebody else, and nobody goes twice before everyone has gone once. The script keeps the turn. That person's dice are harder that round.
+
+**Nothing is easy.** If an act would pass more than 55% of the time, the script raises the target until it doesn't. For the person whose secret is at risk, the limit is 45%. A 20 on the d20 still always passes, so luck can carry anyone through, and that's fine.
 
 # A rule made during the game
 

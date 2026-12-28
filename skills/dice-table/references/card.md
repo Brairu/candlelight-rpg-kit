@@ -21,7 +21,7 @@ One file per game. A ready example is in `example-game.json`.
 | `wants` | only them | what they want tonight, not in life |
 | `hides` | only them | and why they can't tell |
 | `knows` | only them | facts the others don't have |
-| `speech` | only them | two habits nobody else at the table has, and no catchphrase |
+| `speech` | only them | how they talk, and how they dodge: long or short, blunt or roundabout, what they never say straight. No pet name, saying or favourite subject: a player on a small model repeats it in every line |
 
 The master reads everything.
 

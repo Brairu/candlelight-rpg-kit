@@ -18,9 +18,11 @@ import unicodedata
 from pathlib import Path
 
 from dice import DiceError, Log, generator, judge, odds, parse, roll, spell
+from words import leaks, repeated, silent, worn
 
 HERE = Path(__file__).resolve().parent
-BREATH, TENSION, RETRIES = 10, 3, 2
+BREATH, TENSION, RETRIES = 10, 4, 2
+EASIEST, EXPOSED = .55, .45  # the most a risk may pass: for anyone, and for whoever has a secret at risk this round
 SAID = {"pass": "passed", "scrape": "scraped by (it works, at a price)", "fail": "failed"}
 
 OPEN = """Tell what happened and open the round. Write a JSON file like this:
@@ -29,15 +31,18 @@ OPEN = """Tell what happened and open the round. Write a JSON file like this:
   "scenes": [{"to": "all", "text": "..."}],
   "secrets": {"NAME": "what only this person notices now"},
   "secret_at_risk": "NAME",
+  "hands": {"NAME": "what this person is holding now, or nothing"},
   "order": ["NAME", "NAME"],
   "together": [["NAME", "NAME"], ["NAME"]],
   "rules": [],
   "over": false
 }
 
-- scenes: up to 160 words per person, in prose. First what each die and each act led to, then the new situation, which asks for a decision. If people are apart, write one scene per place and put the list of names who are there instead of "all".
+- scenes: up to 160 words per person, in prose. First what each die and each act led to, then the new situation, which asks for a decision. If people are apart, write one scene per place and put the list of names who are there instead of "all". There is no warm-up: from the first round, waiting costs something that can be seen.
+- What someone did under HIDDEN was seen by nobody. Don't tell it in a scene others read, unless a die gave it away.
 - secrets: only when someone notices something alone. May be empty.
-- secret_at_risk: whose secret this scene threatens to show, through something seen or heard. It has to be: {risk}.
+- secret_at_risk: whose secret this scene threatens to show, through something seen or heard. It has to be: {risk}. Put the clue where someone else at the table can see it too, and give them a reason to ask. A hint only the owner notices is not a risk.
+- hands: everyone in play. It's how they know what they can use.
 - order: who is in play, starting with whoever was pushed hardest.
 - together: who can hear whom this round.
 - rules: {rule_open}
@@ -46,7 +51,7 @@ OPEN = """Tell what happened and open the round. Write a JSON file like this:
 JUDGE = """Everyone has said what they try. Decide what needs dice and which formula fits. Write a JSON file like this (the four stakes are models, one per formula; use only what you need):
 
 {
-  "no_dice": [{"who": "NAME", "happens": "..."}],
+  "no_dice": [{"who": "NAME", "happens": "...", "only_for": null}],
   "stakes": [
     {"formula": "risk", "who": "NAME", "act": "what they try, in a few words",
      "adds": [{"die": "+1d6", "why": "good at: ..."}], "advantage": 0, "target": 12,
@@ -69,7 +74,10 @@ JUDGE = """Everyone has said what they try. Decide what needs dice and which for
 
 - At most one act with dice per person, plus one "resist" if the place attacks them. Whoever runs no risk goes in no_dice.
 - You don't know yet what will fall. Write outcomes you'd be willing to tell, each taking the story somewhere else. What you write stands.
-- pass, scrape and fail: one sentence each, with a fact that can be seen.
+- pass, scrape and fail: one sentence each, with a fact that can be seen. A pass solves one thing and leaves another open: it never makes everything safe.
+- target: 12 is medium, 16 is hard. An act that would pass more than 55% of the time isn't worth a die: put it in no_dice, or make it harder. Otherwise the script raises the target by itself.{exposed}
+- HIDDEN is what someone does without being seen. If another person is close enough to notice, make it a contest against whoever is best placed, and on a fail that person notices. The script shows those stakes, and that no_dice, only to whoever acts. To show them to more people, list everyone in only_for.
+- Someone uses a thing they don't have? They reach for it first, and that is the attempt.
 - adds: every die besides the d20, with its reason. advantage: 1, 0 or -1.
 - chance: up to 2 yes-or-no questions about the world that you haven't decided yet. The answer can't undo what has already appeared.
 - effects: harm or healing that a rule made at this table gives without a roll. Go through each rule in force and each person: a rule is the same for everyone.
@@ -113,7 +121,7 @@ class Table:
         self.breath = {n: BREATH for n in self.names}
         self.tension, self.round, self.rules = TENSION, 0, []
         self.pushed, self.order, self.together, self.queue = set(), [], [], []
-        self.projects, self.risked, self.asker = {}, [], None
+        self.projects, self.risked, self.asker, self.hands = {}, [], None, {}
         self.pending, self.phase, self.over = None, "open", False
         for e in self.ev:
             k = e["kind"]
@@ -122,6 +130,7 @@ class Table:
             elif k == "received":
                 self.pending = None
             elif k == "opening":
+                self.hands = e.get("hands") or {}
                 self.round, self.order, self.together = e["round"], e["order"], e["together"]
                 self.queue, self.phase, self.over = list(e["order"]), "play", e["over"]
                 if e.get("secret_at_risk"):
@@ -164,6 +173,32 @@ class Table:
         times = {n: self.risked.count(n) for n in having}
         return [n for n in having if times[n] == min(times.values())]
 
+    def turns(self, who, rnd=None):
+        return [e for e in self.ev if e["kind"] == "turn" and e["who"] == who and rnd in (None, e["round"])]
+
+    def out_of_sight(self, who):
+        """What this person is doing unseen this round, if anything."""
+        mine = self.turns(who, self.round)
+        last = mine[-1:] + (mine[-2:-1] if mine and mine[-1].get("kept") else [])
+        return next((e["hidden"] for e in last if e.get("hidden")), "")
+
+    def audience(self, d, *near):
+        """Who reads what the master wrote about an act: whoever is near, or only its owner if it was done unseen."""
+        return d.pop("only_for", None) or ([d["who"]] if self.out_of_sight(d["who"]) else self.near(d["who"], *near))
+
+    def public_text(self, who):
+        """All that the others may have read or heard. What this person did doesn't count, or a slip would become public."""
+        g = self.game
+        out = [g["title"], g["place"], g["tone"]] + [f'{p["name"]} {p["looks"]}' for p in g["people"]]
+        for e in self.ev:
+            if e["kind"] == "scene" and set(e["sees"]) != {who}:
+                out.append(e["text"])
+            elif e["kind"] == "turn":
+                out.append(e["says"] if e["who"] == who and not e.get("openly") else e["does"] + " " + e["says"])
+            elif e["kind"] == "rule":
+                out.append(e["name"] + " " + e["text"])
+        return " ".join(out)
+
     def in_force(self):
         return {r["name"].lower() for r in self.rules if r["from_round"] <= self.round}
 
@@ -200,6 +235,8 @@ class Table:
                 if e.get("reply"):
                     out.append(f"({who} {'answered' if me else 'answers'} {e['to']})")
                 out.append(f"{who} DOES: {e['does']}\n{who} SAYS: {e['says']}")
+                if e.get("hidden") and (me or not reader):
+                    out.append(f"{who} HIDDEN (nobody saw): {e['hidden']}")
                 if e.get("asks") and not e.get("reply"):
                     out.append(f"({who} {'wanted' if me else 'wants'} an answer from {'you' if e['asks'] == reader else e['asks']})")
                 if me or not reader:
@@ -240,7 +277,7 @@ class Table:
     @staticmethod
     def card(p):
         fields = (("background", "Who you are"), ("good_at", "Good at"), ("bad_at", "Bad at"), ("wants", "Wants tonight"),
-                  ("hides", "Hides"), ("knows", "Knows"), ("speech", "Way of talking"))
+                  ("hides", "Hides"), ("knows", "Knows"), ("speech", "Way of talking (a leaning, not words to repeat)"))
         return "\n".join([f"{p['name']}, {p['age']}. From outside: {p['looks']}"]
                          + [f"- {label}: {p[k]}" for k, label in fields if p.get(k)])
 
@@ -258,6 +295,14 @@ class Table:
                            for o in self.game["people"] if o["name"] != name)
         hears = [o for g in self.together if name in g for o in g if o != name and self.breath[o] > 0]
         token = "You still have your only push." if name not in self.pushed else 'You have used your push. Write "no" in PUSHES.'
+        said = [e["says"] for e in self.turns(name)]
+        front = [e for e in self.ev if e["kind"] == "turn" and e["round"] == self.round and e["who"] != name and name in e["sees"]]
+        front = [self.asker] if self.phase == "reply" else front[-3:]
+        just = "\n".join(f"{e['who']} DOES: {e['does']}\n{e['who']} SAYS: {e['says']}"
+                         + (f"\n({e['who']} wants an answer from you)" if e.get("asks") == name else "") for e in front) \
+            or "Nobody has acted yet this round. React to the last narration."
+        tired = worn(said, self.names)
+        tired = f"\nYou have worn these out. Leave them out of this line: {'; '.join(tired)}." if tired else ""
         if self.phase == "reply":
             mine = [e for e in self.ev if e["kind"] == "turn" and e["who"] == name][-1]
             invite = (f"{self.asker['who']} is waiting for your answer now, {name}, before the dice. This round you had already "
@@ -266,7 +311,7 @@ class Table:
         else:
             invite = (f"It's your turn, {name}. What do you do? Try ONE thing. The dice decide whether it works, so write the attempt "
                       "and not the result. If someone asked you for something, it's up to you: no die can make you.")
-        does = '"I keep it", or the new attempt that replaces the last one' if self.phase == "reply" else "what you try now, so that it can be seen"
+        does = 'the word KEEP, in English, or the new attempt that replaces the last one' if self.phase == "reply" else "what you try now, only as a stranger across the room would see it"
         return f"""{self.shared()}
 
 ## You
@@ -280,12 +325,18 @@ class Table:
 
 ## Now
 Round {self.round} of {self.game['rounds']}. Your breath: {self.breath[name]} of {BREATH}. {token}
+In your hands when the round began: {self.hands.get(name) or 'nothing the story has mentioned'}.
 Who can hear you: {', '.join(hears) or 'nobody'}.
 
-{invite}
+What just happened in front of you:
+{just}
 
-Write exactly these five lines:
-DOES: ({does})
+{invite}
+If someone spoke to you, your line has to meet what they said: a yes, a no, a dodge, a question back. Then your own business.{tired}
+
+Write exactly these six lines:
+DOES: ({does}. Everyone near reads this line: no reason, no amount, nothing that only you know)
+HIDDEN: (what you do without being seen, or what the gesture is really for. Only the master reads it. Or nothing)
 SAYS: (what comes out of your mouth, no quotation marks, or nothing)
 ASKS: (the name of who you want an answer from now, or nobody)
 INSIDE: (one sentence of what you didn't say)
@@ -294,17 +345,24 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
     def master_sheet(self, phase):
         g, last = self.game, self.round >= self.game["rounds"]
         task = {"open": OPEN, "judge": JUDGE, "close": CLOSE}[phase]
+        made = "usually []. " if self.rules or self.round < 1 else (
+            "this table has no rule of its own yet. Look for what has come up and will come back: a floor, a light, an animal, a "
+            "tool, a habit. If there is one, now is the time. If not, []. ")
+        exposed = self.risked[-1] if self.risked else None
+        task = task.replace("{exposed}", f" This round it is {exposed}'s secret that is at risk: {exposed} should have something "
+                            "at stake, never above 45%, and the fail shows a piece of the secret to someone else." if exposed else "")
         task = task.replace("{risk}", " or ".join(self.at_risk()) or "nobody, leave it null").replace(
-            "{rule_open}", "nearly always []. If the new situation needs a sum that doesn't exist, make up to one: " + RULE
+            "{rule_open}", made + "If the new situation needs a sum that doesn't exist, make up to one: " + RULE
             + ". It holds from this round, because everyone reads it before acting.").replace(
             "{rule_judge}", "[]. No new rule in the last round." if last else
-            "nearly always []. If someone tried something the rules don't cover, settle it now with the closest formula and make up to "
+            made + "If someone tried something the rules don't cover, settle it now with the closest formula and make up to "
             "one rule for next time: " + RULE + ". It holds only from the next round.")
         r = self.round + (phase == "open")
         moment = "End of the game" if phase == "close" else f"Round {r} of {g['rounds']}"
         if phase == "open" and r == g["rounds"]:
             moment += ", the last one: the situation has to force each of them to decide"
         score = ", ".join(f"{n} {self.breath[n]}" + (" (out of the game)" if self.breath[n] <= 0 else "") for n in self.names)
+        hands = " In their hands: " + "; ".join(f"{n}, {v}" for n, v in self.hands.items()) + "." if self.hands and phase == "judge" else ""
         jobs = "".join(f" Project {n}: {o['done']} of {o['goal']}." for n, o in self.projects.items() if o["done"] < o["goal"])
         ref = HERE.parent / "references"
         cards = "\n\n".join(self.card(p) for p in g["people"])
@@ -322,7 +380,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
 {self.story()}
 
 # Now
-{moment}. Breath: {score}. Tension: {self.tension}. In play: {', '.join(self.alive)}.{jobs}
+{moment}. Breath: {score}. Tension: {self.tension}. In play: {', '.join(self.alive)}.{jobs}{hands}
 
 {task}"""
 
@@ -341,7 +399,8 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
             or self.fallback
         text = self.master_sheet(phase) if role == "master" else self.player_sheet(role)
         if error:
-            text += f"\n\nThe last answer didn't work: {error}\nAnswer again, fixing only that."
+            text += (f"\n\nThis was your last answer:\n\n{(self.folder / again['answer']).read_text(encoding='utf-8-sig').strip()}\n\n"
+                     f"It can't be used: {error}\nWrite the whole answer again, fixing only that.")
         n = sum(e["kind"] == "call" for e in self.ev) + 1
         plain = unicodedata.normalize("NFKD", role.lower()).encode("ascii", "ignore").decode()
         base = f"{n:02d}-{re.sub('[^a-z0-9]+', '-', plain).strip('-') or 'person'}-{phase}"
@@ -356,7 +415,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
         print(f"\nCALL {e['n']}: {e['role']}")
         print(f"agent: {'game-master' if e['role'] == 'master' else 'player'}   model: {e['model'] or 'the same as this session'}")
         print(f"message: Read {(self.folder / e['sheet']).as_posix()} and write your answer to "
-              f"{(self.folder / e['answer']).as_posix()}. Don't open any other file.")
+              f"{(self.folder / e['answer']).as_posix()}. Don't open any other file. When it is written, reply only: done.")
 
     def step(self):
         if self.over:
@@ -369,7 +428,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
                 return self.show_call()
             raw = file.read_text(encoding="utf-8-sig")
             try:
-                data = self.read_master(raw, e["phase"]) if e["role"] == "master" else self.read_turn(raw, e["role"])
+                data = self.read_master(raw, e["phase"]) if e["role"] == "master" else self.read_turn(raw, e["role"], e["attempt"])
             except (DiceError, TypeError, ValueError, AttributeError, KeyError) as x:
                 why = str(x) if isinstance(x, DiceError) else f"a field has the wrong shape ({x})"
                 if e["attempt"] > RETRIES:
@@ -387,16 +446,30 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
         self.show_call()
 
     # ---------- reading answers ----------
-    def read_turn(self, raw, who):
-        labels, got = "DOES|SAYS|ASKS|INSIDE|PUSHES", {"ASKS": ""}
+    def read_turn(self, raw, who, attempt=1):
+        labels, got = "DOES|HIDDEN|SAYS|ASKS|INSIDE|PUSHES", {"ASKS": "", "HIDDEN": ""}
         for label in labels.split("|"):
             m = re.search(rf"^\W*{label}\W*?:\s*(.*?)(?=^\W*(?:{labels})\W*?:|\Z)", raw, re.M | re.S | re.I)
             if m:
                 got[label] = re.sub(r"\s+", " ", m.group(1)).strip().strip("*").strip()
-            elif label != "ASKS":
+            elif label not in got:
                 raise DiceError(f"the line {label}: is missing")
         asks = next((n for n in self.names if n != who and re.search(rf"\b{re.escape(n)}\b", got["ASKS"], re.I)), None)
-        return {"asks": asks, "does": got["DOES"], "says": got["SAYS"], "inside": got["INSIDE"],
+        does, hidden = got["DOES"], "" if silent(got["HIDDEN"]) else got["HIDDEN"]
+        # The line everyone reads can't hold the secret. One chance to write it again; after that, the act is kept out of sight.
+        openly = re.match(r"\W*openly\W+", does, re.I)
+        if openly:
+            does = does[openly.end():]
+        shown = [] if openly else leaks(does, self.people[who].get("hides") or "", self.public_text(who))
+        again = repeated(got["SAYS"], [e["says"] for e in self.turns(who)])
+        if attempt == 1 and (shown or again):
+            raise DiceError(" ".join(
+                ([f"everyone near reads DOES, and it holds something from your secret ({', '.join(shown)}). Write there only what a "
+                  "stranger would see, and move the rest to HIDDEN. If you truly want them to see it, start DOES with OPENLY."] if shown else [])
+                + ([f'you have already said "{again}". Say something else, that answers what was just said, or say nothing.'] if again else [])))
+        if shown:
+            does, hidden = "(something the others can't make out)", " ".join(x for x in (does, hidden) if x)
+        return {"asks": asks, "does": does, "hidden": hidden, "openly": bool(openly), "says": got["SAYS"], "inside": got["INSIDE"],
                 "pushes": got["PUSHES"].lower().startswith("yes")}
 
     def check_names(self, v, where):
@@ -446,6 +519,8 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
         d["over"] = phase == "close" or bool(d.get("over"))
         d["secrets"] = {k: v for k, v in (d.get("secrets") or {}).items() if v}
         self.check_names(d["secrets"], "secrets")
+        d["hands"] = {k: str(v) for k, v in (d.get("hands") or {}).items() if v}
+        self.check_names(d["hands"], "hands")
         if not d["over"]:
             may = self.at_risk()
             if may and d.get("secret_at_risk") not in may:
@@ -479,6 +554,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
                 raise DiceError('each effect has "harm" or "heal", one of the two')
         for s in d.setdefault("no_dice", []):
             self.check_names(s.get("who") or "", "no_dice")
+            s["only_for"] = self.check_names(s.get("only_for"), "only_for") or None
         w = d.get("world") or {}
         if not w.get("happens"):
             raise DiceError('"world" with "happens" is missing')
@@ -527,6 +603,12 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
             s["target"] = int(s["target"])
             if not 5 <= s["target"] <= 25:
                 raise DiceError("the target goes from 5 to 25")
+            if f == "risk":
+                top, asked = EXPOSED if self.risked[-1:] == [s["who"]] else EASIEST, s["target"]
+                while s["target"] < 25 and odds(s["dice"], s["advantage"], s["target"])["pass"] > top:
+                    s["target"] += 1
+                if s["target"] > asked:
+                    s["raised_from"] = asked
         s["harm"], s["heal"] = self.check_dice(s.get("harm")), self.check_dice(s.get("heal"))
         s["harmed"] = (self.check_names(s.get("harmed") if s["harm"] else None, "harmed") or [s["who"]])[0]
         s["healed"] = (self.check_names(s.get("healed") if s["heal"] else None, "healed") or [s["who"]])[0]
@@ -561,7 +643,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
         for n, text in d["secrets"].items():
             self.add("secret", round=r, who=n, sees=[n], text=text)
         self.keep_rules(d["rules"], r, r)
-        self.add("opening", round=r, order=d["order"], together=d["together"], over=d["over"],
+        self.add("opening", round=r, order=d["order"], together=d["together"], over=d["over"], hands=d["hands"],
                  secret_at_risk=None if d["over"] else d.get("secret_at_risk"))
 
     apply_close = apply_open
@@ -576,7 +658,7 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
 
     def apply_reply(self, d, who):
         before = [e for e in self.ev if e["kind"] == "turn" and e["who"] == who][-1]
-        kept = bool(re.match(r"\W*(i )?keep", d["does"], re.I))
+        kept = bool(re.match(r"\W*(i )?(keep|mantenho|mantengo)\b", d["does"], re.I))
         if kept:
             d["pushes"] = d["pushes"] or before["pushes"]
         self.add("turn", round=self.round, who=who, sees=self.near(who), reply=True, kept=kept, to=self.asker["who"], **d)
@@ -585,11 +667,11 @@ PUSHES: (yes or no. "Yes" spends your only push if the roll fails: you roll agai
         r = self.round
         pushes = {e["who"]: e["pushes"] for e in self.ev if e["kind"] == "turn" and e["round"] == r}
         for s in d["no_dice"]:
-            self.add("no_dice", round=r, who=s["who"], sees=self.near(s["who"]), happens=s["happens"])
+            self.add("no_dice", round=r, who=s["who"], sees=self.audience(s), happens=s["happens"])
         # Everything at stake goes into the log before the first die falls.
         for s in d["stakes"]:
             other = (s.get("against") or s)["who"]
-            s["sees"] = s.pop("only_for") or self.near(s["who"], s.get("harmed", s["who"]), other)
+            s["sees"] = self.audience(s, s.get("harmed", s["who"]), other)
             self.add("stakes", round=r, **s)
         for q in d["chance"]:
             self.add("chance_stakes", round=r, **q)

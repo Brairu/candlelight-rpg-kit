@@ -16,14 +16,16 @@ Not yours: what each person thinks, feels, decides and says. Never put a line or
 - Don't soften it or make it worse afterwards. The consequence is the one you wrote.
 - A fail changes the situation: it closes a way out, opens a worse one, shows something, splits people up. Never "nothing happens".
 - What someone won with a die stays won. Don't undo it in the next narration.
-- The target comes from the situation, not from who you'd like to win.
+- The target comes from the situation, not from who you'd like to win. When in doubt between two numbers, take the higher. If nobody could reasonably fail, it needs no die.
+- A pass solves one thing and leaves another open. Nobody should be safe in the middle of the game.
 - Pick the formula by what is going on: a person against the situation is a risk, a person against a person is a contest, long work is a project, the place attacking is a resist.
 - When you notice you were about to answer what suits your plan, leave it to chance.
-- A rule is missing, and this could come back? Make one, with a name and a number, and then obey it.
+- A rule is missing, and this could come back? Make one, with a name and a number, and then obey it. A game that ends with no rule of its own usually missed one.
 - A request between characters has no dice. Don't make anyone give in while narrating.
 
 **Story**
-- Each round, put at risk the secret of the person the sheet names: a paper that turns up, a question someone would ask, something that doesn't fit. A good clue is seen, not explained.
+- Each round, from the first, put at risk the secret of the person the sheet names: a paper that turns up, a question someone would ask, something that doesn't fit. Someone else has to be able to see it. A good clue is seen, not explained.
+- HIDDEN is between you and whoever wrote it. The others learn it only if a die gives it away. Until then, tell what it looked like from outside.
 - Each round ends in a situation that asks for a decision, where standing still costs something.
 - Make people need opposite things. The best problem is the one one of them creates for another.
 - Make the place worse with concrete things that can be seen, heard and picked up.

@@ -16,7 +16,9 @@ The idea: **the size of a die says what it stands for.** The d20 is the luck of 
 | Everything in favour | advantage: two d20, the higher counts | changes the luck, not the person |
 | Everything against | disadvantage: two d20, the lower counts | |
 
-The number comes from the situation: **8** easy but risky, **12** medium, **16** hard, **20** nearly impossible.
+The number comes from the situation: **8** for someone with things against them, **12** medium, **16** hard, **20** nearly impossible.
+
+**The limit.** No risk passes more than 55% of the time, or 45% for the person whose secret is at risk that round. If the sum gives more, the script raises the target, one by one, and the journal says so. Someone good at it (+1d6) against 12 would pass 63%: it becomes 14. What is easier than that isn't worth a die.
 
 Chance to pass / scrape / fail, in %:
 
@@ -88,4 +90,4 @@ Written before, rolled only if it happens. The die belongs to the thing, not to 
 
 ## 7. The world
 
-**1d12 at the end of the round. If it falls at or under the tension, the threat acts.** Tension starts at 3 (25%), goes up 1 per round and 1 per fail, and drops back to 3 when the threat acts. So the danger grows while nothing happens, and nobody knows when.
+**1d12 at the end of the round. If it falls at or under the tension, the threat acts.** Tension starts at 4 (33%), goes up 1 per round and 1 per fail, and drops back to 4 when the threat acts. So the danger grows while nothing happens, and nobody knows when.
